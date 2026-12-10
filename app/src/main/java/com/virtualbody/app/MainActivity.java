@@ -119,7 +119,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
  private void showHome(){
   tracking=false;
   if(cameraProvider!=null)cameraProvider.unbindAll();
-  if(browser!=null){browser.onPause();browser=null;}
+  if(browser!=null){browser.onPause();browser.destroy();browser=null;}
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
   LinearLayout page=pageBase();scroll.addView(page);
   LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -232,7 +232,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
  }
  @Override public void onBackPressed(){
   if(browser!=null&&browser.canGoBack()){browser.goBack();return;}
-  if(tracking||browser!=null){if(browser!=null){browser.onPause();browser=null;}showHome();}
+  if(tracking||browser!=null){if(browser!=null){browser.onPause();browser.destroy();browser=null;}showHome();}
   else super.onBackPressed();
  }
  private void startCamera(){
