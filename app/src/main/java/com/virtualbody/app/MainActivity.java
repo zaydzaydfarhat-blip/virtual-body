@@ -39,7 +39,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
  @Override protected void onCreate(Bundle state) {
   super.onCreate(state); cameraExecutor=Executors.newSingleThreadExecutor();
   sensorManager=(SensorManager)getSystemService(SENSOR_SERVICE); gyro=sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
-  AccuratePoseDetectorOptions options=new AccuratePoseDetectorOptions.Builder().setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE).build();
+  AccuratePoseDetectorOptions options=new AccuratePoseDetectorOptions.Builder().setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE).setPreferredHardwareConfigs(AccuratePoseDetectorOptions.CPU).build();
   poseDetector=PoseDetection.getClient(options);
   FrameLayout root=new FrameLayout(this); root.setBackgroundColor(Color.rgb(16,24,39));
   previewView=new PreviewView(this); previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
