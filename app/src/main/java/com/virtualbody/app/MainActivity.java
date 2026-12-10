@@ -120,8 +120,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   tracking=false;
   if(cameraProvider!=null)cameraProvider.unbindAll();
   if(browser!=null){browser.onPause();browser.destroy();browser=null;}
-  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
-  LinearLayout page=pageBase();scroll.addView(page);
+  BodySpace3DView scene=new BodySpace3DView(this);
+  FrameLayout sceneRoot=new FrameLayout(this);sceneRoot.addView(scene,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout page=pageBase();page.setBackgroundColor(Color.TRANSPARENT);page.setPadding(20,14,20,14);sceneRoot.addView(page,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
   TextView logo=text("◉",28,0xff8be9fd);brandRow.addView(logo);
   TextView brand=text("  VIRTUAL BODY",14,0xffcbd3ff);brand.setTypeface(null,Typeface.BOLD);brandRow.addView(brand);
@@ -144,7 +145,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   status.setPadding(16,14,16,14);status.setBackgroundColor(0xff1b2638);page.addView(status);
   TextView foot=text("Virtual Body is an experimental motion playground. Tracking works while body landmarks are visible to the camera.",12,0xff7f8ba2);
   LinearLayout.LayoutParams footP=new LinearLayout.LayoutParams(-1,-2);footP.topMargin=20;page.addView(foot,footP);
-  setContentView(scroll);
+  scene.setListener(tile->{switch(tile){case 0:beginTracking(false);break;case 1:showBrowser("https://www.google.com");break;case 2:beginTracking(true);break;case 3:showLibrary();break;case 4:showExplore();break;case 5:showSettings();break;}});
+  setContentView(sceneRoot);
  }
  private void showLibrary(){
   ScrollView scroll=new ScrollView(this);LinearLayout page=pageBase();scroll.addView(page);
