@@ -9,16 +9,19 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.ImageProxy;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
+import androidx.camera.view.transform.CoordinateTransform;
+import androidx.camera.view.transform.ImageProxyTransformFactory;
+import androidx.camera.view.transform.OutputTransform;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -36,11 +39,14 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
  private PreviewView previewView; private GameView gameView; private TextView statusView;
  private ExecutorService cameraExecutor; private PoseDetector poseDetector;
  private SensorManager sensorManager; private Sensor gyro;
+ private final ImageProxyTransformFactory transformFactory = new ImageProxyTransformFactory();
  @Override protected void onCreate(Bundle state) {
   super.onCreate(state); cameraExecutor=Executors.newSingleThreadExecutor();
   sensorManager=(SensorManager)getSystemService(SENSOR_SERVICE); gyro=sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
   AccuratePoseDetectorOptions options=new AccuratePoseDetectorOptions.Builder().setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE).setPreferredHardwareConfigs(AccuratePoseDetectorOptions.CPU).build();
   poseDetector=PoseDetection.getClient(options);
+  transformFactory.setUsingCropRect(true);
+  transformFactory.setUsingRotationDegrees(true);
   FrameLayout root=new FrameLayout(this); root.setBackgroundColor(Color.rgb(16,24,39));
   previewView=new PreviewView(this); previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
   root.addView(previewView,new FrameLayout.LayoutParams(-1,-1));
@@ -55,23 +61,48 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   future.addListener(()->{ try {
    ProcessCameraProvider provider=future.get(); Preview preview=new Preview.Builder().build(); preview.setSurfaceProvider(previewView.getSurfaceProvider());
    ImageAnalysis analysis=new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
-   analysis.setAnalyzer(cameraExecutor,imageProxy->{ android.media.Image media=imageProxy.getImage(); if(media==null){imageProxy.close();return;}
+   analysis.setAnalyzer(cameraExecutor,imageProxy->{
+    android.media.Image media=imageProxy.getImage();
+    if(media==null){imageProxy.close();return;}
     InputImage input=InputImage.fromMediaImage(media,imageProxy.getImageInfo().getRotationDegrees());
-    poseDetector.process(input).addOnSuccessListener(pose->onPose(pose,input.getWidth(),input.getHeight()))
+    OutputTransform imageTransform=transformFactory.getOutputTransform(imageProxy);
+    poseDetector.process(input)
+     .addOnSuccessListener(pose->onPose(pose,imageTransform))
      .addOnFailureListener(err->runOnUiThread(()->statusView.setText("Tracking error: "+err.getMessage())))
      .addOnCompleteListener(task->imageProxy.close());
    });
    provider.unbindAll(); provider.bindToLifecycle(this,CameraSelector.DEFAULT_FRONT_CAMERA,preview,analysis);
-   runOnUiThread(()->statusView.setText("VIRTUAL-BODY • Fruit Cut • Show your full body"));
+   runOnUiThread(()->statusView.setText("VIRTUAL-BODY • Fruit Cut • Stand back so your full body is visible"));
   } catch(Exception e){runOnUiThread(()->statusView.setText("Camera could not start: "+e.getMessage()));}},ContextCompat.getMainExecutor(this));
  }
- private void onPose(Pose pose,int width,int height) {
-  float[] lw=point(pose.getPoseLandmark(PoseLandmark.LEFT_WRIST),width,height), rw=point(pose.getPoseLandmark(PoseLandmark.RIGHT_WRIST),width,height);
-  float[] la=point(pose.getPoseLandmark(PoseLandmark.LEFT_ANKLE),width,height), ra=point(pose.getPoseLandmark(PoseLandmark.RIGHT_ANKLE),width,height);
-  boolean body=pose.getPoseLandmark(PoseLandmark.LEFT_HIP)!=null&&pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)!=null;
-  runOnUiThread(()->{gameView.updateTracking(lw,rw,la,ra);statusView.setText("VIRTUAL-BODY • Fruit Cut • Body: "+(body?"detected":"find full body")+" • Gyro: "+(gyro==null?"unavailable":"ready"));});
+ private void onPose(Pose pose,OutputTransform imageTransform) {
+  runOnUiThread(()->{
+   OutputTransform viewTransform=previewView.getOutputTransform();
+   if(viewTransform==null||imageTransform==null)return;
+   CoordinateTransform transform=new CoordinateTransform(imageTransform,viewTransform);
+   int[] ids={
+    PoseLandmark.NOSE,
+    PoseLandmark.LEFT_SHOULDER,PoseLandmark.RIGHT_SHOULDER,
+    PoseLandmark.LEFT_ELBOW,PoseLandmark.RIGHT_ELBOW,
+    PoseLandmark.LEFT_WRIST,PoseLandmark.RIGHT_WRIST,
+    PoseLandmark.LEFT_HIP,PoseLandmark.RIGHT_HIP,
+    PoseLandmark.LEFT_KNEE,PoseLandmark.RIGHT_KNEE,
+    PoseLandmark.LEFT_ANKLE,PoseLandmark.RIGHT_ANKLE
+   };
+   float[][] points=new float[ids.length][];
+   for(int i=0;i<ids.length;i++){
+    PoseLandmark landmark=pose.getPoseLandmark(ids[i]);
+    if(landmark!=null){
+     float[] xy={landmark.getPosition().x,landmark.getPosition().y};
+     transform.mapPoints(xy);
+     points[i]=new float[]{xy[0]/Math.max(1f,previewView.getWidth()),xy[1]/Math.max(1f,previewView.getHeight())};
+    }
+   }
+   boolean body=points[1]!=null&&points[2]!=null&&points[7]!=null&&points[8]!=null;
+   gameView.updateTracking(points);
+   statusView.setText("VIRTUAL-BODY • Fruit Cut • "+(body?"Body tracked":"Move back; show head to feet")+" • Gyro: "+(gyro==null?"unavailable":"ready"));
+  });
  }
- private float[] point(PoseLandmark p,int w,int h){if(p==null)return null;return new float[]{p.getPosition().x/Math.max(1f,w),p.getPosition().y/Math.max(1f,h)};}
  @Override public void onSensorChanged(SensorEvent e){if(e.sensor.getType()==Sensor.TYPE_GYROSCOPE&&gameView!=null)gameView.updateGyro(e.values[0],e.values[1],e.values[2]);}
  @Override public void onAccuracyChanged(Sensor s,int a){}
  @Override protected void onResume(){super.onResume();if(gyro!=null)sensorManager.registerListener(this,gyro,SensorManager.SENSOR_DELAY_GAME);}
