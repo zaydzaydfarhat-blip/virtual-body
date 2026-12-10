@@ -174,10 +174,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
   Button back=button("‹ Home",0xff26334b);row.addView(back,new LinearLayout.LayoutParams(-2,44));back.setOnClickListener(v->showHome());
   TextView label=text("   "+section,12,0xff9ba8ff);label.setTypeface(null,Typeface.BOLD);row.addView(label);
-  // Return a compact container button-like header for secondary pages.
-  Button holder=button(" ",0xff101522);holder.setVisibility(android.view.View.GONE);
-  // The header is attached through the parent in the caller below.
-  return back;
+  return row;
  }
  private void beginTracking(boolean playFruit){
   fruitMode=playFruit;
