@@ -170,7 +170,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   info.setPadding(18,18,18,18);info.setBackgroundColor(0xff1b2638);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=20;page.addView(info,p);
   setContentView(page);
  }
- private Button navBar(String section){
+ private LinearLayout navBar(String section){
   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
   Button back=button("‹ Home",0xff26334b);row.addView(back,new LinearLayout.LayoutParams(-2,44));back.setOnClickListener(v->showHome());
   TextView label=text("   "+section,12,0xff9ba8ff);label.setTypeface(null,Typeface.BOLD);row.addView(label);
@@ -205,7 +205,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   page.addView(toolbar);
   browserProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);browserProgress.setMax(100);browserProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff8be9fd));page.addView(browserProgress,new LinearLayout.LayoutParams(-1,3));
   browser=new WebView(this);browser.setBackgroundColor(Color.WHITE);
-  browser.getSettings().setJavaScriptEnabled(false);browser.getSettings().setDomStorageEnabled(true);browser.getSettings().setSafeBrowsingEnabled(true);
+  browser.getSettings().setJavaScriptEnabled(true);browser.getSettings().setDomStorageEnabled(true);browser.getSettings().setSafeBrowsingEnabled(true);
   browser.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return false;}
    @Override public void onPageFinished(WebView view,String url){if(addressBar!=null)addressBar.setText(url);}
