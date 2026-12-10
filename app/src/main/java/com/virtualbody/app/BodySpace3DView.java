@@ -53,11 +53,11 @@ public final class BodySpace3DView extends FrameLayout {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float d = getResources().getDisplayMetrics().density;
         private float downX, downY;
-        private float w, h;
+        private float w, h, scale = 1f;
 
         MenuOverlay(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
 
-        private float dp(float value) { return value * d; }
+        private float dp(float value) { return value * d * scale; }
 
         private void rounded(Canvas c, float l, float t, float r, float b, float radius, int color) {
             p.setShader(null); p.setColor(color); p.setStyle(Paint.Style.FILL);
@@ -79,7 +79,8 @@ public final class BodySpace3DView extends FrameLayout {
             super.onDraw(canvas);
             w = getWidth(); h = getHeight();
             if (w <= 0 || h <= 0) return;
-            float s = Math.min(w / dp(1000), h / dp(560));
+            scale = Math.min(w / (1000f * d), h / (560f * d));
+            scale = Math.max(.35f, Math.min(1.25f, scale));
             float left = dp(30), top = dp(22);
             // Header
             rounded(canvas, left, top, left + dp(42), top + dp(42), dp(14), 0xdd17283b);
