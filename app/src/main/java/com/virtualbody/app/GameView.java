@@ -15,6 +15,7 @@ public class GameView extends View {
  private final List<Fruit> fruits=new ArrayList<>();
  private final Random random=new Random();
  private float[][] body=new float[13][];
+ private float[][][] hands=new float[0][][]; private boolean handPinch=false;
  private final float[] lastX={-1,-1,-1,-1},lastY={-1,-1,-1,-1};
  private int score=0;private long lastSpawn=0;private boolean fruitMode=false;
  private final int[] colors={0xffff5252,0xffffca28,0xff66bb6a,0xff42a5f5};
@@ -24,6 +25,7 @@ public class GameView extends View {
  public GameView(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
  public void setFruitMode(boolean enabled){fruitMode=enabled;}
  public void updateTracking(float[][] points){body=points;postInvalidate();}
+ public void updateHands(float[][][] points,boolean pinch){hands=points==null?new float[0][][]:points;handPinch=pinch;postInvalidate();}
  public void updateGyro(float x,float y,float z){/* Gyro data reserved for a future calibrated pointer mode. */}
  @Override protected void onDraw(Canvas canvas){
   super.onDraw(canvas);float w=getWidth(),h=getHeight();long now=System.currentTimeMillis();
@@ -32,6 +34,7 @@ public class GameView extends View {
    for(Fruit f:fruits){f.y-=f.s;paint.setColor(f.c);canvas.drawCircle(f.x,f.y,f.r,paint);paint.setColor(0x88ffffff);canvas.drawCircle(f.x-f.r*.25f,f.y-f.r*.25f,f.r*.17f,paint);}
   }
   drawBody(canvas);
+  drawHands(canvas);
   for(int i=0;i<CURSOR_POINTS.length;i++)drawCursor(canvas,i,point(CURSOR_POINTS[i]));
   if(fruitMode){
    Iterator<Fruit> it=fruits.iterator();while(it.hasNext())if(it.next().y < -40)it.remove();
@@ -42,6 +45,14 @@ public class GameView extends View {
   }else{
    paint.setColor(0xeeffffff);paint.setTextSize(18);paint.setFakeBoldText(true);canvas.drawText("BODY POINTERS",24,84,paint);
    paint.setFakeBoldText(false);paint.setTextSize(13);canvas.drawText("Cyan / pink = hands     Green / gold = feet",24,106,paint);
+  }
+ }
+ private void drawHands(Canvas canvas){
+  for(int h=0;h<hands.length;h++){float[][] hand=hands[h];if(hand==null||hand.length<21)continue;
+   float tx=hand[4][0]*getWidth(),ty=hand[4][1]*getHeight();float ix=hand[8][0]*getWidth(),iy=hand[8][1]*getHeight();
+   paint.setColor(h==0?0xff00e5ff:0xffff80ab);paint.setStrokeWidth(5);canvas.drawLine(tx,ty,ix,iy,paint);
+   paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(4);canvas.drawCircle(ix,iy,handPinch?25:17,paint);paint.setStyle(Paint.Style.FILL);canvas.drawCircle(ix,iy,7,paint);
+   paint.setTextSize(17);paint.setFakeBoldText(true);canvas.drawText(handPinch?"PINCH":"HAND "+(h+1),ix+18,iy-18,paint);paint.setFakeBoldText(false);
   }
  }
  private int ColorWhite(){return 0xffffffff;}
