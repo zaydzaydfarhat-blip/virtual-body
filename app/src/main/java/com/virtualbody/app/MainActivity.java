@@ -56,6 +56,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
  private ProgressBar browserProgress;
  private ExecutorService cameraExecutor;
  private PoseDetector poseDetector;
+ private HandTrackingEngine handTracker;
  private ProcessCameraProvider cameraProvider;
  private SensorManager sensorManager;
  private Sensor gyro;
@@ -118,6 +119,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
  }
  private void showHome(){
   tracking=false;
+  if(handTracker!=null){handTracker.close();handTracker=null;}
   if(cameraProvider!=null)cameraProvider.unbindAll();
   if(browser!=null){browser.onPause();browser.destroy();browser=null;}
   BodySpace3DView scene=new BodySpace3DView(this);
@@ -184,7 +186,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
   else ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.CAMERA},CAMERA_REQUEST);
  }
  private void showTracking(){
-  tracking=true;root=new FrameLayout(this);root.setBackgroundColor(0xff101827);
+  tracking=true;
+  try{handTracker=new HandTrackingEngine(this);}catch(Exception e){handTracker=null;}root=new FrameLayout(this);root.setBackgroundColor(0xff101827);
   previewView=new PreviewView(this);previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
   root.addView(previewView,new FrameLayout.LayoutParams(-1,-1));
   gameView=new GameView(this);gameView.setFruitMode(fruitMode);root.addView(gameView,new FrameLayout.LayoutParams(-1,-1));
@@ -242,6 +245,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
    ImageAnalysis analysis=new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
    analysis.setAnalyzer(cameraExecutor,imageProxy->{
     android.media.Image media=imageProxy.getImage();if(media==null){imageProxy.close();return;}
+    if(handTracker!=null){try{handTracker.detect(media,imageProxy.getImageInfo().getRotationDegrees(),(handPoints,pinch)->runOnUiThread(()->{if(tracking&&gameView!=null)gameView.updateHands(handPoints,pinch);}));}catch(Exception handError){runOnUiThread(()->{if(tracking&&statusView!=null)statusView.setText("Hand tracking error: "+handError.getMessage());});}}
     InputImage input=InputImage.fromMediaImage(media,imageProxy.getImageInfo().getRotationDegrees());
     OutputTransform imageTransform=transformFactory.getOutputTransform(imageProxy);
     poseDetector.process(input).addOnSuccessListener(pose->onPose(pose,imageTransform))
@@ -261,7 +265,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
    float[][] points=new float[ids.length][];
    for(int i=0;i<ids.length;i++){PoseLandmark lm=pose.getPoseLandmark(ids[i]);if(lm!=null&&lm.getInFrameLikelihood()>0.45f){float[] xy={lm.getPosition().x,lm.getPosition().y};transform.mapPoints(xy);points[i]=new float[]{xy[0]/Math.max(1f,previewView.getWidth()),xy[1]/Math.max(1f,previewView.getHeight())};}}
    gameView.updateTracking(points);boolean feet=points[11]!=null&&points[12]!=null;boolean hands=points[5]!=null&&points[6]!=null;
-   statusView.setText((hands?"Hands ✓":"Hands —")+"   "+(feet?"Feet ✓":"Feet —")+"   "+(gyro==null?"No gyro":"Gyro ready"));
+   statusView.setText((hands?"Wrists ✓":"Wrists —")+"   "+(feet?"Feet ✓":"Feet —")+"   "+(handTracker!=null?"21-point hand tracking":"Hand model unavailable"));
   });
  }
  @Override public void onSensorChanged(SensorEvent e){if(e.sensor.getType()==Sensor.TYPE_GYROSCOPE&&gameView!=null)gameView.updateGyro(e.values[0],e.values[1],e.values[2]);}
